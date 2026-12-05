@@ -25,6 +25,9 @@ Usage: ./build.sh --game <folder> [options]
   --game <folder>     Your Slay the Spire 2 install: the game folder copied from a PC, or the Mac Steam
                       folder. Default: ~/Library/Application Support/Steam/steamapps/common/Slay the Spire 2
   --team <id>         Apple team ID to sign with (Xcode > Settings > Accounts). Default: your only team in Xcode.
+  --api-key <p8> <key id> <issuer id>
+                      Sign with an App Store Connect team API key (Admin access) instead of the Apple ID
+                      signed in to Xcode. Needs a paid Developer Program team; nothing needs to be in Xcode.
   --unsigned          Make an unsigned .ipa for Sideloadly/AltStore instead of signing with Xcode.
   --install           Install on the connected iPhone/iPad after building (signed builds only).
   --device <udid>     Which device to install on (default: the first connected one).
@@ -52,13 +55,16 @@ die() { echo "error: $*" >&2; exit 1; }
 show() { local p="${1#$ROOT/}"; echo "$p"; }
 step() { echo "==> $*"; }
 
-GAME_DIR="${STS2_GAME_DIR:-}"; TEAM=""; UNSIGNED=0; INSTALL=0; DEVICE=""; BUNDLE_ID=""; XCODE_APP="${XCODE_APP:-}"; SIM=0
+GAME_DIR="${STS2_GAME_DIR:-}"; TEAM=""; API_KEY=(); UNSIGNED=0; INSTALL=0; DEVICE=""; BUNDLE_ID=""; XCODE_APP="${XCODE_APP:-}"; SIM=0
 ICON_MODE="ironclad"; CLEAN=0
 OTA=1; OTA_URL="https://github.com/FlyingViet/sts2-ios-launch/releases/download/ota/"; SHADERS=""
 while [[ $# -gt 0 ]]; do
 	case "$1" in
 		--game) GAME_DIR="$2"; shift 2 ;;
 		--team) TEAM="$2"; shift 2 ;;
+		--api-key) [[ $# -ge 4 ]] || die "--api-key needs <p8> <key id> <issuer id>"
+			[[ -f "$2" ]] || die "no API key at $2"
+			API_KEY=(-authenticationKeyPath "$2" -authenticationKeyID "$3" -authenticationKeyIssuerID "$4"); shift 4 ;;
 		--unsigned) UNSIGNED=1; shift ;;
 		--install) INSTALL=1; shift ;;
 		--device) DEVICE="$2"; shift 2 ;;
@@ -544,7 +550,7 @@ XB=(xcodebuild -project "$X/sts2.xcodeproj" -scheme sts2 -configuration Release 
 if [[ $UNSIGNED -eq 1 ]]; then
 	run xcodebuild "${XB[@]}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
 else
-	XB+=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM="$TEAM" build)
+	XB+=(-allowProvisioningUpdates -allowProvisioningDeviceRegistration ${API_KEY[@]+"${API_KEY[@]}"} DEVELOPMENT_TEAM="$TEAM" build)
 	if ! "${XB[@]}" > "$LOGS/xcodebuild.log" 2>&1; then
 		if grep -qiE "personal development team|increased-memory-limit|Increased Memory Limit|wifi-aware|Wi-Fi Aware" "$LOGS/xcodebuild.log"; then
 			# Free (personal) teams can't use the increased memory limit or Wi-Fi Aware entitlements.
