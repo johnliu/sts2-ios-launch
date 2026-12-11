@@ -397,7 +397,7 @@ else if (asm.Name.Name == "sts2")
 		il.Emit(OpCodes.Ret);
 		var sites = new List<(MethodDefinition Method, Instruction Four)>();
 		var siteNames = new List<string>();
-		foreach (var t in module.GetTypes().Where(t => !t.FullName.Contains("NMultiplayerTest")))
+		foreach (var t in module.GetTypes().Where(t => !t.FullName.Contains("NMultiplayerTest") && !t.FullName.StartsWith("MegaCrit.Sts2.Core.AutoSlay.")))
 			foreach (var m in t.Methods.Where(m => m.HasBody))
 			{
 				var list = m.Body.Instructions;
